@@ -4,7 +4,7 @@ EasyDisenchant is a World of Warcraft addon for quickly handling `Disenchant`, `
 
 ## Client compatibility
 
-- Retail: interface `120100` (12.1.0).
+- Retail: interface `120105` (12.1.5).
 - WoW: Forever beta: interface `16001` (1.60.1).
 - Both clients use the same addon files and modern item APIs. Available profession actions depend on the spells your character has learned.
 - Forever compatibility has been checked against the client UI source and basic in-game UI testing. Full profession-action testing is still pending; beta updates may require further changes.
@@ -76,4 +76,4 @@ For WoW: Forever beta, place the addon in `World of Warcraft\_classic_beta_\Inte
 
 ## Version
 
-Current release: `1.0.13`
+Current release: `1.0.14`

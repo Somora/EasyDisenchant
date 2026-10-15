@@ -1,6 +1,11 @@
 # EasyDisenchant Changelog
 All notable changes to this project will be documented in this file.
 
+## Version 1.0.14 (15/10/2026)
+
+- Updated the addon interface version for WoW Retail 12.1.5 (`120105`)
+- Retained WoW: Forever beta 1.60.1 (`16001`) compatibility
+
 ## Version 1.0.13 (02/10/2026)
 
 - Raised the main window above normal HUD and unit frames
