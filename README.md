@@ -21,6 +21,7 @@ EasyDisenchant is a World of Warcraft addon for quickly handling `Disenchant`, `
 - Addon Compartment support
 - Keybindings under `EasyDisenchant`
 - Combat lock overlay to prevent protected-action issues
+- Action buttons and `/click` are disabled during combat; item targets refresh when combat ends
 - Tooltips on items, blacklist entries, and column headers
 - Secure action buttons for profession spell targeting
 
@@ -76,4 +77,4 @@ For WoW: Forever beta, place the addon in `World of Warcraft\_classic_beta_\Inte
 
 ## Version
 
-Current release: `1.0.14`
+Current release: `1.0.15`

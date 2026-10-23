@@ -163,6 +163,18 @@ local function CreateStyledScrollBar(parent)
     return scrollBar
 end
 
+local function RegisterActionCombatLock(button)
+    -- A mouse overlay does not block /click macros. Clear the action securely.
+    -- Only RefreshItems after combat may re-arm the button with fresh bag data.
+    button:SetAttribute("_onstate-combat", [[
+        if newstate == "combat" then
+            self:SetAttribute("type", nil)
+            self:SetAttribute("type1", nil)
+        end
+    ]])
+    RegisterStateDriver(button, "combat", "[combat] combat; safe")
+end
+
 local function ConfigureSecureActionButton(button, item, actionKey)
     if not button then
         return
@@ -355,7 +367,8 @@ local function CreateListRow(parent, width)
     row.itemLevel:SetWidth(ILVL_WIDTH)
     row.itemLevel:SetJustifyH("CENTER")
 
-    row.actionButton = CreateFrame("Button", nil, row, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    row.actionButton = CreateFrame("Button", nil, row, "SecureActionButtonTemplate,SecureHandlerStateTemplate,UIPanelButtonTemplate")
+    RegisterActionCombatLock(row.actionButton)
     row.actionButton:SetSize(ACTION_WIDTH, 18)
     row.actionButton:SetPoint("RIGHT", row, "RIGHT", -(RIGHT_PADDING + BLACKLIST_WIDTH + 8), 0)
     row.actionButton:SetNormalFontObject("GameFontHighlightSmall")
@@ -872,6 +885,9 @@ function addon:RefreshBlacklistUI()
 end
 
 function addon:RefreshUI()
+    if InCombatLockdown() then
+        return
+    end
     if not self.mainFrame or not self.mainFrame.rows then
         return
     end
@@ -953,12 +969,19 @@ function addon:InitializeUI()
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStart", function(self)
+        if not InCombatLockdown() then
+            self:StartMoving()
+        end
+    end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         SaveWindowPosition("main", self)
     end)
     frame:SetScript("OnHide", function()
+        if addon.escapeFrame then
+            addon.escapeFrame:Hide()
+        end
         addon:HideSelectorMenus()
         if addon.blacklistFrame and addon.blacklistFrame:IsShown() then
             addon.blacklistFrame:Hide()
@@ -978,7 +1001,20 @@ function addon:InitializeUI()
     self.mainFrame = frame
     RestoreWindowPosition("main", frame)
 
-    tinsert(UISpecialFrames, frame:GetName())
+    -- Blizzard closes UISpecialFrames with Hide(). Use an unprotected proxy so
+    -- Escape cannot try to hide the parent of secure action buttons in combat.
+    local escapeFrame = CreateFrame("Frame", "EasyDisenchantEscapeFrame", UIParent)
+    escapeFrame:Hide()
+    escapeFrame:SetScript("OnHide", function()
+        if frame:IsShown() and not InCombatLockdown() then
+            addon:ToggleWindow()
+        end
+    end)
+    frame:SetScript("OnShow", function()
+        escapeFrame:Show()
+    end)
+    self.escapeFrame = escapeFrame
+    tinsert(UISpecialFrames, escapeFrame:GetName())
 
     frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     frame.title:SetPoint("TOPLEFT", 20, -18)
@@ -992,6 +1028,9 @@ function addon:InitializeUI()
 
     frame.close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     frame.close:SetPoint("TOPRIGHT", -4, -4)
+    frame.close:SetScript("OnClick", function()
+        addon:ToggleWindow()
+    end)
 
     frame.summary = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.summary:SetPoint("TOPRIGHT", -38, -18)
@@ -1212,7 +1251,8 @@ function addon:InitializeUI()
     frame.filteredTitle:SetText("Filtered items")
     frame.filteredTitle:Hide()
 
-    frame.actionButton = CreateFrame("Button", "EasyDisenchant_Action", frame, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    frame.actionButton = CreateFrame("Button", "EasyDisenchant_Action", frame, "SecureActionButtonTemplate,SecureHandlerStateTemplate,UIPanelButtonTemplate")
+    RegisterActionCombatLock(frame.actionButton)
     frame.actionButton:SetSize(120, 24)
     frame.actionButton:SetPoint("BOTTOMRIGHT", -18, 18)
     StylePrimaryActionButton(frame.actionButton)
@@ -1274,7 +1314,6 @@ function addon:InitializeUI()
     blacklistFrame.title:SetPoint("TOPLEFT", 18, -16)
     blacklistFrame.title:SetText("EasyDisenchant Blacklist")
     blacklistFrame.countText = blacklistFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    blacklistFrame.countText:SetPoint("RIGHT", blacklistFrame.close, "LEFT", -4, 1)
     blacklistFrame.countText:SetText("0 blacklisted items")
     blacklistFrame.line = blacklistFrame:CreateTexture(nil, "ARTWORK")
     blacklistFrame.line:SetColorTexture(0.7, 0.58, 0.18, 0.28)
@@ -1283,6 +1322,7 @@ function addon:InitializeUI()
     blacklistFrame.line:SetHeight(1)
     blacklistFrame.close = CreateFrame("Button", nil, blacklistFrame, "UIPanelCloseButton")
     blacklistFrame.close:SetPoint("TOPRIGHT", -4, -4)
+    blacklistFrame.countText:SetPoint("RIGHT", blacklistFrame.close, "LEFT", -4, 1)
     self.blacklistFrame = blacklistFrame
 
     blacklistFrame.rows = {}
@@ -1341,25 +1381,47 @@ function addon:InitializeUI()
             addon:ToggleWindow()
         end
     end)
-    profButton:SetScript("OnUpdate", function(selfButton)
-        if ProfessionsFrame and ProfessionsFrame:IsShown() and ProfessionsFrame.CraftingPage and ProfessionsFrame.CraftingPage.SchematicForm then
-            selfButton:ClearAllPoints()
-            selfButton:SetParent(ProfessionsFrame)
-            selfButton:SetPoint("TOPRIGHT", ProfessionsFrame.CraftingPage.SchematicForm, "TOPRIGHT", -40, -6)
-            selfButton:Show()
-        else
-            selfButton:Hide()
-        end
-    end)
     profButton:Hide()
     self.professionButton = profButton
+    self:UpdateProfessionButton()
 
     ApplyActionButtonText()
     self:RefreshCombatState()
     self:RefreshMinimapButton()
 end
 
+function addon:UpdateProfessionButton()
+    local button = self.professionButton
+    if not button or not ProfessionsFrame or InCombatLockdown() then
+        return
+    end
+    if not self.professionHooksInstalled then
+        button:SetParent(ProfessionsFrame)
+        ProfessionsFrame:HookScript("OnShow", function()
+            addon:UpdateProfessionButton()
+        end)
+        ProfessionsFrame:HookScript("OnHide", function()
+            if not InCombatLockdown() then
+                button:Hide()
+            end
+        end)
+        self.professionHooksInstalled = true
+    end
+    local page = ProfessionsFrame.CraftingPage
+    local anchor = page and page.SchematicForm
+    if anchor and ProfessionsFrame:IsShown() then
+        button:ClearAllPoints()
+        button:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", -40, -6)
+        button:Show()
+    else
+        button:Hide()
+    end
+end
+
 function addon:ResetWindowPositions()
+    if InCombatLockdown() then
+        return
+    end
     if EasyDisenchantDB and EasyDisenchantDB.windows then
         EasyDisenchantDB.windows.main = nil
         EasyDisenchantDB.windows.blacklist = nil

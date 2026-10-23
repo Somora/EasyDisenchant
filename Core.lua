@@ -231,7 +231,7 @@ local function GetTrackText(bagID, slotID)
 
     for _, line in ipairs(lines) do
         local leftText = line and line.leftText
-        if leftText and leftText ~= "" then
+        if not (issecretvalue and issecretvalue(leftText)) and leftText and leftText ~= "" then
             for _, track in ipairs(TRACK_LABELS) do
                 if string.match(leftText, track.pattern) then
                     return track.label
@@ -399,6 +399,10 @@ local function ShouldHideFilteredItem(item, reason)
 end
 
 function addon:RefreshItems()
+    -- Keep the displayed list and protected item targets in sync.
+    if InCombatLockdown() then
+        return
+    end
     wipe(self.state.items)
     wipe(self.state.filteredOut)
     self.state.blacklistedCount = 0
@@ -534,7 +538,7 @@ function addon:GetExcludedBreakdownText(limit)
 end
 
 function addon:IsLockedByCombat()
-    return InCombatLockdown() and EasyDisenchantDB.lockInCombat
+    return InCombatLockdown()
 end
 
 function addon:BlacklistItem(item)
@@ -563,6 +567,10 @@ function addon:ResetTransientFilters()
 end
 
 function addon:ToggleWindow()
+    if InCombatLockdown() then
+        self:ShowMessage("The window cannot be toggled during combat.")
+        return
+    end
     if not self.mainFrame then
         return
     end
@@ -594,6 +602,10 @@ function addon:ToggleBlacklistWindow()
 end
 
 function addon:ToggleAllWindows()
+    if InCombatLockdown() then
+        self:ShowMessage("The windows cannot be toggled during combat.")
+        return
+    end
     self:ToggleWindow()
     self:ToggleBlacklistWindow()
 end
@@ -693,6 +705,10 @@ function addon:HandleSlashCommand(message)
         return
     end
     if command == "resetpos" then
+        if InCombatLockdown() then
+            self:ShowMessage("Window positions cannot be reset during combat.")
+            return
+        end
         if self.ResetWindowPositions then
             self:ResetWindowPositions()
         end
@@ -721,6 +737,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 function addon:ADDON_LOADED(loadedAddon)
+    if loadedAddon == "Blizzard_Professions" and self.UpdateProfessionButton then
+        self:UpdateProfessionButton()
+    end
     if loadedAddon ~= "EasyDisenchant" then
         return
     end
@@ -746,6 +765,13 @@ function addon:PLAYER_REGEN_DISABLED()
 end
 
 function addon:PLAYER_REGEN_ENABLED()
+    self:RefreshItems()
+    if self.mainFrame and self.mainFrame:IsShown() and self.escapeFrame then
+        self.escapeFrame:Show()
+    end
+    if self.UpdateProfessionButton then
+        self:UpdateProfessionButton()
+    end
     if self.RefreshCombatState then
         self:RefreshCombatState()
     end

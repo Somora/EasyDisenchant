@@ -1,6 +1,16 @@
 # EasyDisenchant Changelog
 All notable changes to this project will be documented in this file.
 
+## Version 1.0.15 (23/10/2026)
+
+- Defer bag and main-window refreshes during combat, and rebuild secure item targets after combat
+- Disable secure action buttons during combat, including calls through `/click`
+- Guard window toggling, closing, dragging and position resets during combat
+- Route Escape through an unprotected window proxy
+- Skip secret tooltip text when detecting upgrade tracks
+- Fix the hidden profession launcher by using profession-window show/hide hooks
+- Anchor the blacklist count after creating its close button
+
 ## Version 1.0.14 (15/10/2026)
 
 - Updated the addon interface version for WoW Retail 12.1.5 (`120105`)
