@@ -1,17 +1,18 @@
 # EasyDisenchant
 
-EasyDisenchant is a World of Warcraft addon for quickly handling `Disenchant`, `Mill`, and `Prospect` actions from one compact window, targeting Retail and WoW: Forever.
+EasyDisenchant is a World of Warcraft addon for quickly disenchanting items from one compact window on Retail and WoW: Forever. Retail also supports `Mill` and `Prospect`.
 
 ## Client compatibility
 
 - Retail: interface `120105` (12.1.5).
 - WoW: Forever beta: interface `16001` (1.60.1).
-- Both clients use the same addon files and modern item APIs. Available profession actions depend on the spells your character has learned.
+- Both clients use the same addon files and modern item APIs. Forever offers only `Disenchant`; Retail offers `Disenchant`, `Mill`, and `Prospect`. Your character must know the corresponding spell to perform an action.
+- Unsupported saved actions are reset to `Disenchant` on loading, including settings copied from Retail to Forever.
 - Forever compatibility has been checked against the client UI source and basic in-game UI testing. Full profession-action testing is still pending; beta updates may require further changes.
 
 ## Features
 
-- One window for `Disenchant`, `Mill`, and `Prospect`
+- One window for `Disenchant`, plus `Mill` and `Prospect` on Retail
 - Fast item list with search and action-specific filters
 - `Rarity` and `Bind` filters for disenchanting
 - Compact `Use` button per row for direct action
@@ -77,4 +78,4 @@ For WoW: Forever beta, place the addon in `World of Warcraft\_classic_beta_\Inte
 
 ## Version
 
-Current release: `1.0.15`
+Current release: `1.0.16`

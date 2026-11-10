@@ -1,6 +1,7 @@
 EasyDisenchant = {}
 local addon = EasyDisenchant
 local addonName = ...
+addon.isForever = WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
 local LDB = LibStub("LibDataBroker-1.1")
 local LDBIcon = LibStub("LibDBIcon-1.0")
 
@@ -100,7 +101,24 @@ local ACTIONS = {
     },
 }
 
+-- Forever currently has neither Inscription nor Jewelcrafting. A spell name
+-- existing in the shared client database does not mean the action is available.
+if addon.isForever then
+    ACTIONS.MILL = nil
+    ACTIONS.PROSPECT = nil
+end
 addon.actions = ACTIONS
+
+function addon:GetActionOptions()
+    local options = {}
+    for _, key in ipairs({ "DISENCHANT", "MILL", "PROSPECT" }) do
+        local action = ACTIONS[key]
+        if action then
+            options[#options + 1] = { text = action.label, value = key }
+        end
+    end
+    return options
+end
 
 local function DeepCopy(source)
     local result = {}
@@ -648,6 +666,12 @@ function addon:InitializeDatabase()
 
     if EasyDisenchantDB.minimap.minimapPos == nil and EasyDisenchantDB.minimap.angle ~= nil then
         EasyDisenchantDB.minimap.minimapPos = EasyDisenchantDB.minimap.angle
+    end
+
+    if not ACTIONS[EasyDisenchantDB.selectedAction] then
+        EasyDisenchantDB.selectedAction = "DISENCHANT"
+        EasyDisenchantDB.selectedItem = nil
+        self.state.selectedKey = nil
     end
 end
 

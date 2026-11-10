@@ -1,5 +1,17 @@
 # API and combat audit — 2026-10-23
 
+## Forever follow-up — 2026-11-10
+
+Run `lua tests/forever.lua` to verify Camelot detection, a Disenchant-only menu,
+unsupported saved-action migration, and unchanged Retail action availability.
+The test deliberately exposes all spell names on both clients: spell metadata
+alone must not enable Milling or Prospecting on Forever.
+
+Client detection uses Blizzard's `WOW_PROJECT_CAMELOT` constant, defined in
+[Forever ProjectConstants.lua](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ProjectConstants/Camelot/ProjectConstants.lua).
+
+## Retail audit
+
 Reviewed against Blizzard Retail UI source 12.1.5 (70529):
 
 - [Secure action buttons](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_FrameXML/SecureTemplates.lua)

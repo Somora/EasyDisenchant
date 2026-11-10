@@ -1,6 +1,12 @@
 # EasyDisenchant Changelog
 All notable changes to this project will be documented in this file.
 
+## Version 1.0.16 (10/11/2026)
+
+- Detect WoW: Forever using Blizzard's Camelot project constant
+- Offer only Disenchant on Forever; keep Mill and Prospect available on Retail
+- Reset unsupported saved action selections to Disenchant before creating the UI
+
 ## Version 1.0.15 (23/10/2026)
 
 - Defer bag and main-window refreshes during combat, and rebuild secure item targets after combat

@@ -1047,11 +1047,7 @@ function addon:InitializeUI()
     frame.actionSelector = actionDrop
     actionLabel:SetPoint("TOPLEFT", frame.filterPanel, 18, FILTER_LABEL_Y)
     actionDrop:SetPoint("TOPLEFT", frame.filterPanel, 14, FILTER_CONTROL_Y)
-    BuildSelectorMenu(actionDrop, {
-        { text = "Disenchant", value = "DISENCHANT" },
-        { text = "Mill", value = "MILL" },
-        { text = "Prospect", value = "PROSPECT" },
-    }, function(option)
+    BuildSelectorMenu(actionDrop, addon:GetActionOptions(), function(option)
         EasyDisenchantDB.selectedAction = option.value
         if option.value ~= "DISENCHANT" then
             EasyDisenchantDB.filters.rarity = "ALL"
