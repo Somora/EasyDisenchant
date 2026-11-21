@@ -1,6 +1,10 @@
 # EasyDisenchant Changelog
 All notable changes to this project will be documented in this file.
 
+## Version 1.0.17 (21/11/2026)
+
+- Place the Forever profession launcher above the outer profession window to avoid overlapping its side tabs
+
 ## Version 1.0.16 (10/11/2026)
 
 - Detect WoW: Forever using Blizzard's Camelot project constant

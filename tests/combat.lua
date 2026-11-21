@@ -108,4 +108,12 @@ hooks.OnHide()
 assert(not shown)
 hooks.OnShow()
 assert(shown)
+addon.isForever = true
+ProfessionsFrame.CraftingPage = nil
+addon.professionButton.SetPoint = function(_, point, target, relativePoint, x, y)
+    assert(point == "BOTTOMRIGHT" and target == ProfessionsFrame)
+    assert(relativePoint == "TOPRIGHT" and x == -40 and y == 6)
+end
+addon:UpdateProfessionButton()
+assert(shown)
 print("PASS: combat action lock, deferred refresh, window guards, secret tooltip text, profession hooks")

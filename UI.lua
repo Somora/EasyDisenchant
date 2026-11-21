@@ -1404,10 +1404,16 @@ function addon:UpdateProfessionButton()
         self.professionHooksInstalled = true
     end
     local page = ProfessionsFrame.CraftingPage
-    local anchor = page and page.SchematicForm
+    -- Anchor Forever's launcher to the outer frame rather than the schematic,
+    -- keeping it clear of the side tabs even on the profession overview page.
+    local anchor = self.isForever and ProfessionsFrame or (page and page.SchematicForm)
     if anchor and ProfessionsFrame:IsShown() then
         button:ClearAllPoints()
-        button:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", -40, -6)
+        if self.isForever then
+            button:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", -40, 6)
+        else
+            button:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", -40, -6)
+        end
         button:Show()
     else
         button:Hide()

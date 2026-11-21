@@ -78,4 +78,4 @@ For WoW: Forever beta, place the addon in `World of Warcraft\_classic_beta_\Inte
 
 ## Version
 
-Current release: `1.0.16`
+Current release: `1.0.17`
