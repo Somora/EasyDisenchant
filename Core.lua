@@ -52,6 +52,13 @@ addon.defaults = {
     selectedAction = "DISENCHANT",
     selectedItem = nil,
     lockInCombat = true,
+    showProfessionButton = true,
+    pricing = {
+        showAH = true,
+        showDE = true,
+        ahSource = "AUTO",
+        deSource = "AUTO",
+    },
 }
 
 addon.state = {
@@ -310,6 +317,7 @@ local function BuildItemData(bagID, slotID)
         bindType = bindType,
         bindTypeText = isWarband and "Warband" or GetBindTypeText(bindType),
         isWarband = isWarband,
+        isBound = C_Item.IsBound and C_Item.IsBound(location) or false,
     }
 end
 
@@ -420,6 +428,9 @@ function addon:RefreshItems()
     -- Keep the displayed list and protected item targets in sync.
     if InCombatLockdown() then
         return
+    end
+    if self.ResetPriceCache then
+        self:ResetPriceCache()
     end
     wipe(self.state.items)
     wipe(self.state.filteredOut)
@@ -673,6 +684,12 @@ function addon:InitializeDatabase()
         EasyDisenchantDB.selectedItem = nil
         self.state.selectedKey = nil
     end
+    for _, key in ipairs({"ahSource", "deSource"}) do
+        local source = EasyDisenchantDB.pricing[key]
+        if source ~= "AUTO" and source ~= "TSM" and source ~= "AUCTIONATOR" then
+            EasyDisenchantDB.pricing[key] = "AUTO"
+        end
+    end
 end
 
 function addon:RegisterMinimapLauncher()
@@ -712,7 +729,17 @@ end
 function addon:HandleSlashCommand(message)
     local command = string.lower(strtrim(message or ""))
     if command == "help" or command == "?" then
-        self:ShowMessage("Commands: /sde, /sde blacklist, /sde minimap, /sde resetpos")
+        self:ShowMessage("Commands: /sde, /sde blacklist, /sde minimap, /sde button [show|hide], /sde refresh, /sde resetpos")
+        return
+    end
+    if command == "button" or command == "button show" or command == "button hide" then
+        local show = command == "button show" or (command == "button" and not EasyDisenchantDB.showProfessionButton)
+        self:SetProfessionButtonShown(show)
+        self:ShowMessage((show and "Professions button enabled." or "Professions button hidden.") .. (InCombatLockdown() and " Applies after combat." or ""))
+        return
+    end
+    if command == "refresh" then
+        self:RefreshItems()
         return
     end
     if command == "blacklist" then

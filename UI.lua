@@ -15,6 +15,14 @@ local MONEY_GAP = 2
 local ACTION_WIDTH = 24
 local BLACKLIST_WIDTH = 18
 local RIGHT_PADDING = 6
+local PRICE_WIDTH = 120
+
+local function PriceColumns()
+    local pricing = EasyDisenchantDB.pricing
+    local ah = pricing.showAH
+    local de = pricing.showDE and EasyDisenchantDB.selectedAction == "DISENCHANT"
+    return ah, de, ((ah and 1 or 0) + (de and 1 or 0)) * PRICE_WIDTH
+end
 
 local function ClampScrollOffset(offset, maxOffset)
     return math.min(math.max(0, floor(offset or 0)), math.max(0, maxOffset or 0))
@@ -227,6 +235,8 @@ local function ClearRow(row)
     row.gold:SetText("")
     row.silver:SetText("")
     row.copper:SetText("")
+    row.ahPrice.text:SetText("")
+    row.dePrice.text:SetText("")
     row.reason:SetText("")
     row.selection:Hide()
     row.actionButton:SetText("")
@@ -326,6 +336,32 @@ local function ApplyMoneyColumns(goldText, silverText, copperText, value)
     copperText:SetText(string.format("%d|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:0:0|t", copper))
 end
 
+local function CreatePriceCell(row, kind)
+    local cell = CreateFrame("Button", nil, row)
+    cell:SetSize(PRICE_WIDTH - 8, ROW_HEIGHT)
+    cell:EnableMouse(true)
+    cell.text = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cell.text:SetAllPoints()
+    cell.text:SetJustifyH("RIGHT")
+    cell:SetScript("OnClick", function()
+        if row.item then addon:SetSelectedItem(row.item.key) end
+    end)
+    cell:SetScript("OnEnter", function()
+        if not row.item then return end
+        GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(kind == "AH" and "AH Value" or "DE Value")
+        GameTooltip:AddLine(addon:GetPriceDescription(kind, cell.source, cell.reason), 1, 1, 1, true)
+        if cell.value then
+            local g, s, c = addon.FormatMoneyParts(cell.value)
+            GameTooltip:AddLine(string.format("%dg %ds %dc per item", g, s, c), 1, 1, 1)
+            GameTooltip:AddLine("Estimate before auction fees; not a guaranteed sale or yield.", 0.8, 0.8, 0.8, true)
+        end
+        GameTooltip:Show()
+    end)
+    cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return cell
+end
+
 local function CreateListRow(parent, width)
     local row = CreateFrame("Button", nil, parent)
     row:SetSize(width, ROW_HEIGHT)
@@ -408,6 +444,8 @@ local function CreateListRow(parent, width)
     end)
 
     row.gold, row.silver, row.copper = CreateMoneyColumns(row, -(RIGHT_PADDING + BLACKLIST_WIDTH + 10 + ACTION_WIDTH + 10 + MONEY_WIDTH * 2 + MONEY_GAP * 2))
+    row.ahPrice = CreatePriceCell(row, "AH")
+    row.dePrice = CreatePriceCell(row, "DE")
 
     row.bind = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     row.bind:SetPoint("RIGHT", row.gold, "LEFT", -10, 0)
@@ -459,6 +497,15 @@ local function UpdateRow(row, item, isSelected, showReason)
     row.itemLevel:SetText(item.itemLevel or 0)
     row.bind:SetText(item.bindTypeText or "")
     ApplyMoneyColumns(row.gold, row.silver, row.copper, item.vendorPrice or 0)
+    local showAH, showDE = PriceColumns()
+    for _, entry in ipairs({{row.ahPrice, "AH", showAH}, {row.dePrice, "DE", showDE}}) do
+        local cell, kind, visible = unpack(entry)
+        cell.value, cell.source, cell.reason = nil, nil, nil
+        if visible then
+            cell.value, cell.source, cell.reason = addon:GetItemPrice(item, kind)
+        end
+        cell.text:SetText(addon:FormatPrice(cell.value))
+    end
     row.selection:SetShown(isSelected)
     row.reason:SetText("")
     row.actionButton:SetText(GetActionButtonLabel())
@@ -481,11 +528,19 @@ local function ShouldShowDisenchantColumns()
 end
 
 local function LayoutMoneyColumns(row, showBindColumn)
+    local showAH, showDE, extra = PriceColumns()
+    local edge = -(RIGHT_PADDING + BLACKLIST_WIDTH + 10 + ACTION_WIDTH + 12)
+    row.dePrice:ClearAllPoints()
+    row.dePrice:SetPoint("RIGHT", row, "RIGHT", edge, 0)
+    row.ahPrice:ClearAllPoints()
+    row.ahPrice:SetPoint("RIGHT", row, "RIGHT", edge - (showDE and PRICE_WIDTH or 0), 0)
+    row.ahPrice:SetShown(showAH)
+    row.dePrice:SetShown(showDE)
     row.gold:ClearAllPoints()
     row.silver:ClearAllPoints()
     row.copper:ClearAllPoints()
 
-    local copperRight = -(RIGHT_PADDING + BLACKLIST_WIDTH + 10 + ACTION_WIDTH + 12)
+    local copperRight = edge - extra
     local silverRight = copperRight - MONEY_WIDTH - MONEY_GAP
     local goldRight = silverRight - MONEY_WIDTH - MONEY_GAP
 
@@ -499,6 +554,13 @@ local function LayoutMoneyColumns(row, showBindColumn)
 end
 
 local function LayoutHeaderColumns(frame, showBindColumn)
+    local showAH, showDE = PriceColumns()
+    frame.headerAH:ClearAllPoints()
+    frame.headerDE:ClearAllPoints()
+    frame.headerAH:SetPoint("CENTER", frame.rows[1].ahPrice, "CENTER", 0, 24)
+    frame.headerDE:SetPoint("CENTER", frame.rows[1].dePrice, "CENTER", 0, 24)
+    frame.headerAH:SetShown(showAH)
+    frame.headerDE:SetShown(showDE)
     frame.headerValue:ClearAllPoints()
     frame.headerIlvl:ClearAllPoints()
     frame.headerSlot:ClearAllPoints()
@@ -817,13 +879,67 @@ function addon:RegisterSettings()
         EasyDisenchantDB.minimap.hide = not selfCheck:GetChecked()
         addon:RefreshMinimapButton()
     end)
+
+    local function AddCheck(label, y, getValue, setValue)
+        local control = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+        control:SetPoint("TOPLEFT", 16, y)
+        control.text = control:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        control.text:SetPoint("LEFT", control, "RIGHT", 4, 0)
+        control.text:SetText(label)
+        control:SetScript("OnClick", function(selfCheck)
+            setValue(selfCheck:GetChecked() and true or false)
+        end)
+        control.getValue = getValue
+        return control
+    end
+    local profession = AddCheck("Show professions button", -90,
+        function() return EasyDisenchantDB.showProfessionButton end,
+        function(value) addon:SetProfessionButtonShown(value) end)
+    self.professionSettingsCheck = profession
+    local ah = AddCheck("Show AH Value column", -128,
+        function() return EasyDisenchantDB.pricing.showAH end,
+        function(value) EasyDisenchantDB.pricing.showAH = value; addon:RefreshUI() end)
+    local de = AddCheck("Show DE Value column (Disenchant only)", -166,
+        function() return EasyDisenchantDB.pricing.showDE end,
+        function(value) EasyDisenchantDB.pricing.showDE = value; addon:RefreshUI() end)
+    local options = {
+        {text="Automatic (TSM, then Auctionator)", value="AUTO"},
+        {text="TSM", value="TSM"},
+        {text="Auctionator", value="AUCTIONATOR"},
+    }
+    local sourceSelectors = {}
+    for index, info in ipairs({{"AH price source", "ahSource"}, {"DE price source", "deSource"}}) do
+        local label, selector = CreateSelector(panel, 270, info[1])
+        label:SetPoint("TOPLEFT", 20, -222 - (index - 1) * 66)
+        selector:SetPoint("TOPLEFT", label, "BOTTOMLEFT", -4, -6)
+        local key = info[2]
+        BuildSelectorMenu(selector, options, function(option)
+            EasyDisenchantDB.pricing[key] = option.value
+            addon:ResetPriceCache()
+            addon:RefreshUI()
+        end)
+        sourceSelectors[key] = selector
+    end
     panel:SetScript("OnShow", function()
         check:SetChecked(not EasyDisenchantDB.minimap.hide)
+        for _, control in ipairs({profession, ah, de}) do control:SetChecked(control.getValue()) end
+        for key, selector in pairs(sourceSelectors) do
+            for _, option in ipairs(options) do
+                if option.value == EasyDisenchantDB.pricing[key] then
+                    SetSelectorValue(selector, option.text, option.value)
+                end
+            end
+        end
+    end)
+    panel:SetScript("OnHide", function()
+        for _, selector in pairs(sourceSelectors) do selector.menu:Hide() end
     end)
 
     local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hint:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 4, -12)
-    hint:SetText("Use /sde to open EasyDisenchant even when the minimap icon is hidden.")
+    hint:SetPoint("TOPLEFT", 20, -370)
+    hint:SetWidth(480)
+    hint:SetJustifyH("LEFT")
+    hint:SetText("Use /sde to open the window, /sde button to toggle the professions button, and /sde refresh to reload prices.\n\nPrice addons are optional. Automatic tries TSM first, then Auctionator for each missing value. Fixed sources do not fall back. DE coverage varies by item and client.\n\nPrices are estimates per item, before auction fees. Hover a value for its source. Layout and button changes during combat apply after combat ends.")
 
     self.minimapSettingsCheck = check
     self.settingsCategory = Settings.RegisterCanvasLayoutCategory(panel, "EasyDisenchant")
@@ -891,6 +1007,11 @@ function addon:RefreshUI()
     if not self.mainFrame or not self.mainFrame.rows then
         return
     end
+    local _, _, extra = PriceColumns()
+    self.mainFrame:SetWidth(650 + extra)
+    self.mainFrame.filterPanel:SetWidth(614 + extra)
+    self.mainFrame.listPanel:SetWidth(614 + extra)
+    for _, row in ipairs(self.mainFrame.rows) do row:SetWidth(594 + extra) end
 
     local selectedItem = self:GetSelectedItem()
     local showBindColumn = ShouldShowBindColumn()
@@ -963,6 +1084,7 @@ end
 
 function addon:InitializeUI()
     local frame = CreateFrame("Frame", "EasyDisenchantFrame", UIParent, "BackdropTemplate")
+    frame:SetClampedToScreen(true)
     frame:SetFrameStrata("DIALOG")
     frame:SetSize(650, 528)
     frame:SetPoint("CENTER")
@@ -1201,6 +1323,10 @@ function addon:InitializeUI()
     frame.headerValue = frame.listPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     frame.headerValue:SetPoint("TOPRIGHT", -18, -14)
     frame.headerValue:SetText("Vendor")
+    frame.headerAH = frame.listPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    frame.headerAH:SetText("AH Value")
+    frame.headerDE = frame.listPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    frame.headerDE:SetText("DE Value")
     frame.headerValue:EnableMouse(true)
     AttachHeaderTooltip(frame.headerValue, "Vendor", "The sell price of the item at a vendor, shown as gold, silver, and copper.")
 
@@ -1386,9 +1512,24 @@ function addon:InitializeUI()
     self:RefreshMinimapButton()
 end
 
+function addon:SetProfessionButtonShown(shown)
+    EasyDisenchantDB.showProfessionButton = shown and true or false
+    if self.professionSettingsCheck then
+        self.professionSettingsCheck:SetChecked(EasyDisenchantDB.showProfessionButton)
+    end
+    self:UpdateProfessionButton()
+end
+
 function addon:UpdateProfessionButton()
     local button = self.professionButton
     if not button or not ProfessionsFrame or InCombatLockdown() then
+        return
+    end
+    if self.professionSettingsCheck then
+        self.professionSettingsCheck:SetChecked(EasyDisenchantDB.showProfessionButton)
+    end
+    if not EasyDisenchantDB.showProfessionButton then
+        button:Hide()
         return
     end
     if not self.professionHooksInstalled then

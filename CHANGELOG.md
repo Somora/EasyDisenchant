@@ -1,6 +1,15 @@
 # EasyDisenchant Changelog
 All notable changes to this project will be documented in this file.
 
+## Version 1.0.18 (25/11/2026)
+
+- Reuse cached prices while selecting and scrolling, and keep the expanded window within the screen
+- Added a saved Show professions button setting and `/sde button [show|hide]`
+- Added optional AH Value and DE Value columns with independent source selection
+- Added optional TSM (DBMarket/Destroy) and Auctionator price integrations, with per-value fallback in Automatic mode
+- Show price sources in tooltips, unavailable values as a dash, and no AH estimate for bound items
+- Added `/sde refresh` to refresh item and price data; defer layout and launcher changes during combat
+
 ## Version 1.0.17 (21/11/2026)
 
 - Place the Forever profession launcher above the outer profession window to avoid overlapping its side tabs

@@ -2,8 +2,9 @@
 ## Title: Somora's EasyDisenchant
 ## Notes: Fast disenchant, mill, and prospect helper.
 ## Author: Somora
-## Version: 1.0.17
+## Version: 1.0.18
 ## SavedVariables: EasyDisenchantDB
+## OptionalDeps: TradeSkillMaster, Auctionator
 ## IconTexture: Interface\Icons\INV_Enchant_Disenchant
 ## AddonCompartmentFunc: EasyDisenchant_AddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: EasyDisenchant_AddonCompartmentEnter
@@ -14,4 +15,5 @@ Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
 Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 
 Core.lua
+Pricing.lua
 UI.lua

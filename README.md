@@ -25,6 +25,8 @@ EasyDisenchant is a World of Warcraft addon for quickly disenchanting items from
 - Action buttons and `/click` are disabled during combat; item targets refresh when combat ends
 - Tooltips on items, blacklist entries, and column headers
 - Secure action buttons for profession spell targeting
+- Optional AH Value and DE Value columns with TSM and Auctionator integration
+- Professions button visibility setting and slash command
 
 ## Commands
 
@@ -33,6 +35,26 @@ EasyDisenchant is a World of Warcraft addon for quickly disenchanting items from
 - `/sde minimap`
 - `/sde resetpos`
 - `/sde help`
+- `/sde button` — toggle the professions button
+- `/sde button show` / `/sde button hide` — explicitly show or hide it
+- `/sde refresh` — rescan items and refresh price estimates
+
+## Price estimates and button settings
+
+Under Settings > AddOns > EasyDisenchant:
+
+- `Show professions button` controls the launcher in the profession window. The preference is saved; `/sde` remains available when it is hidden.
+- `Show AH Value column` and `Show DE Value column` control each column independently. The window expands as needed. DE Value appears only for Disenchant.
+- AH and DE each have their own source selector: `Automatic`, `TSM`, or `Auctionator`.
+- Automatic prefers TSM and falls back to Auctionator for each missing or unusable value. A fixed selection uses only that source.
+
+TSM supplies `DBMarket` for AH Value and `Destroy` for DE Value. Destroy uses TSM's configured material price source. Auctionator supplies its stored auction price and its disenchant estimate through its API. These sources have different meanings and update schedules; hover a price to see its source and full copper precision.
+
+Values are per item, before auction fees, and are estimates rather than guaranteed sale prices or disenchant yields. Bound items have no AH Value. Missing data is shown as `—`, never treated as a zero-value item. No external addon is required for normal SDE use.
+
+Prices refresh when opening or refreshing the list; use `/sde refresh` after updating the price addon's data. Changes to the button or column layout made during combat apply after combat ends.
+
+These integrations target SDE's supported Retail and Forever clients, not every Classic version. Install a compatible build of the chosen price addon. Disenchant estimates may be unavailable for old items or Forever even when auction prices exist; SDE does not invent yields or substitute Retail disenchant tables for Forever.
 
 ## Action macro
 
@@ -78,4 +100,4 @@ For WoW: Forever beta, place the addon in `World of Warcraft\_classic_beta_\Inte
 
 ## Version
 
-Current release: `1.0.17`
+Current release: `1.0.18`

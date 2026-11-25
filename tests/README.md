@@ -1,5 +1,22 @@
 # API and combat audit — 2026-10-23
 
+## Pricing and settings — 2026-11-25
+
+Run `lua tests/pricing.lua` for optional provider discovery, separate source
+settings, full item-link handling, automatic fallback, missing/invalid/secret
+values, bound items, saved button settings and combat deferral.
+Run `lua tests/ui.lua` for complete UI/settings construction with mock frames,
+populated and empty prices, column visibility and resizing after combat.
+It also checks that selecting/scrolling reuses cached prices and a bag refresh
+invalidates them, and that the main frame is clamped to the screen.
+
+In-game checks: try no price addons, each addon alone, and both together; compare
+prices with their own tooltips. Test old items, bound items and unavailable DE
+data on both clients. Hover both columns, select their sources, turn each column
+off, and use `/sde refresh` after an AH scan. Verify `/sde button`, `button show`
+and `button hide` agree with Settings and survive reload. Repeat the settings
+changes in combat. These tests do not replace visual QA or real-provider tests.
+
 ## Forever follow-up — 2026-11-10
 
 Run `lua tests/forever.lua` to verify Camelot detection, a Disenchant-only menu,
