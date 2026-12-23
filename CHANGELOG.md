@@ -1,6 +1,13 @@
 # EasyDisenchant Changelog
 All notable changes to this project will be documented in this file.
 
+## Version 1.0.19
+
+- Target Retail 12.1.7 (interface 120107); validated with mock regression tests, not in-game.
+- Replace incompatible embedded library imitations with matching upstream LibStub, CallbackHandler, LibDataBroker and LibDBIcon sources.
+- Verify both EasyDisenchant/EasyVault load orders and standalone loading in mock regression tests; include upstream license notices and the LDB tools-used relationship.
+- Include the existing repository license and exclude development tests from the runtime package.
+
 ## Version 1.0.18 (25/11/2026)
 
 - Reuse cached prices while selecting and scrolling, and keep the expanded window within the screen

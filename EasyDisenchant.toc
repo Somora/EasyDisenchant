@@ -1,8 +1,8 @@
-## Interface: 120105, 16001
+## Interface: 120107, 16001
 ## Title: Somora's EasyDisenchant
 ## Notes: Fast disenchant, mill, and prospect helper.
 ## Author: Somora
-## Version: 1.0.18
+## Version: 1.0.19
 ## SavedVariables: EasyDisenchantDB
 ## OptionalDeps: TradeSkillMaster, Auctionator
 ## IconTexture: Interface\Icons\INV_Enchant_Disenchant
@@ -11,6 +11,7 @@
 ## AddonCompartmentFuncOnLeave: EasyDisenchant_AddonCompartmentLeave
 
 Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
 Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
 Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 

@@ -1,5 +1,30 @@
 # API and combat audit — 2026-10-23
 
+## Shared minimap libraries — 2026-12-23
+
+EasyDisenchant previously embedded incomplete implementations of LibDataBroker
+and LibDBIcon under upstream library identities. This could prevent real
+LibDataBroker from initializing and cause EasyVault (or another addon embedding
+LibDBIcon) to fail if EasyDisenchant loaded first. The embedded dependencies now
+use the same unmodified source revisions as EasyVault, including CallbackHandler.
+See [Libs/UPSTREAM.md](../Libs/UPSTREAM.md) for source and licensing details.
+
+With Lua 5.1 or newer and an EasyVault checkout in the sibling directory, run:
+
+```sh
+lua tests/library_load_order.lua disenchant-first ../EasyVault
+lua tests/library_load_order.lua vault-first ../EasyVault
+lua tests/library_load_order.lua disenchant-only
+```
+
+Each command runs in a fresh process, loads the real Lua files in both TOCs and
+fires ADDON_LOADED and PLAYER_LOGIN. It checks the standard callback API, both
+minimap icons, position persistence, icon updates, the weekly rewards window,
+EasyDisenchant's main and blacklist launchers, and hide/show/reset controls.
+These mocks do not reproduce the real client's frame layout or secure execution.
+Before release, verify both addons together in Retail (also test with a broker
+display or minimap addon), and verify EasyDisenchant alone in Forever.
+
 ## Pricing and settings — 2026-11-25
 
 Run `lua tests/pricing.lua` for optional provider discovery, separate source

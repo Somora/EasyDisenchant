@@ -4,11 +4,11 @@ EasyDisenchant is a World of Warcraft addon for quickly disenchanting items from
 
 ## Client compatibility
 
-- Retail: interface `120105` (12.1.5).
-- WoW: Forever beta: interface `16001` (1.60.1).
+- Retail: interface `120107` (12.1.7).
+- WoW: Forever live: interface `16001` (1.60.1).
 - Both clients use the same addon files and modern item APIs. Forever offers only `Disenchant`; Retail offers `Disenchant`, `Mill`, and `Prospect`. Your character must know the corresponding spell to perform an action.
 - Unsupported saved actions are reset to `Disenchant` on loading, including settings copied from Retail to Forever.
-- Forever compatibility has been checked against the client UI source and basic in-game UI testing. Full profession-action testing is still pending; beta updates may require further changes.
+- Forever compatibility has been checked against the client UI source and basic in-game UI testing. Full profession-action testing is still pending; client updates may require further changes.
 
 ## Features
 
@@ -96,8 +96,8 @@ Note: profession spell-on-item actions are performed through the secure in-windo
 2. Make sure the `.toc` file is directly inside the `EasyDisenchant` folder
 3. Restart WoW or reload the UI
 
-For WoW: Forever beta, place the addon in `World of Warcraft\_classic_beta_\Interface\AddOns\EasyDisenchant\`. Restart the client after first installing the addon.
+For WoW: Forever live, place the addon in `World of Warcraft\_forever_\Interface\AddOns\EasyDisenchant\`. Restart the client after first installing the addon.
 
 ## Version
 
-Current release: `1.0.18`
+Addon version: `1.0.19`
