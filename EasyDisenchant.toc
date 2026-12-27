@@ -2,7 +2,7 @@
 ## Title: Somora's EasyDisenchant
 ## Notes: Fast disenchant, mill, and prospect helper.
 ## Author: Somora
-## Version: 1.0.19
+## Version: 1.0.20
 ## SavedVariables: EasyDisenchantDB
 ## OptionalDeps: TradeSkillMaster, Auctionator
 ## IconTexture: Interface\Icons\INV_Enchant_Disenchant

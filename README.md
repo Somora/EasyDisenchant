@@ -56,6 +56,14 @@ Prices refresh when opening or refreshing the list; use `/sde refresh` after upd
 
 These integrations target SDE's supported Retail and Forever clients, not every Classic version. Install a compatible build of the chosen price addon. Disenchant estimates may be unavailable for old items or Forever even when auction prices exist; SDE does not invent yields or substitute Retail disenchant tables for Forever.
 
+## Disenchant comparison and convenience
+
+The **Sort** button switches between the original quality/item-level order and highest estimated **DE minus AH** value. Both estimates must exist; unavailable, bound and restricted prices are unknown and appear after comparable items. A negative difference suggests the estimated auction value is higher; zero is a known tie. Tooltips show the source of each estimate, their signed difference and the before-fees limitation. A difference is not a guaranteed profit or disenchant yield.
+
+Items marked **!** deserve another look: equipment-set items, epic-or-higher items, items above an editable AH value threshold (100 gold by default) and items whose estimated AH value exceeds DE value. A selected item's reason appears beside the action button, and row/action tooltips repeat it. Warnings are informational, optionally disabled in Settings; an unknown price does not mean safe or worthless.
+
+**Auto-select next** is opt-in and only for Disenchant. The addon observes your actual secure action click, the synchronous player spell-sent event and the matching successful cast, then requires a bag update proving the original item's unique GUID is absent before selecting another still-eligible item. A moved item, unknown GUID, interrupted or failed cast, changed selection, missing or unmatched event, timeout or combat does not advance. The next item is only selected, never clicked or cast automatically. Without confirmation, losing a selected item does not silently arm a replacement. Milling and Prospecting are unchanged.
+
 ## Action macro
 
 The main action button can be clicked from a macro:
@@ -100,4 +108,4 @@ For WoW: Forever live, place the addon in `World of Warcraft\_forever_\Interface
 
 ## Version
 
-Addon version: `1.0.19`
+Addon version: `1.0.20`

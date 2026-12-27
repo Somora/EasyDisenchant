@@ -2,7 +2,7 @@ local addon = EasyDisenchant
 local providers = {}
 
 local function ValidPrice(value)
-    if issecretvalue and issecretvalue(value) then return nil end
+    if (issecretvalue and issecretvalue(value)) or (canaccessvalue and not canaccessvalue(value)) then return nil end
     if type(value) ~= "number" or value ~= value or value <= 0 or value == math.huge then return nil end
     value = math.floor(value)
     return value > 0 and value or nil
@@ -67,4 +67,31 @@ function addon:GetPriceDescription(kind, source, reason)
         return kind == "AH" and "Source: TSM DBMarket (estimated market value)." or "Source: TSM Destroy (estimated average material value, using TSM's configured material price source)."
     end
     return kind == "AH" and "Source: Auctionator (last stored scan price)." or "Source: Auctionator (estimated disenchant material value)."
+end
+
+-- Comparison is an estimate of opportunity cost, not guaranteed profit.
+-- Missing or non-applicable values cannot be treated as zero.
+function addon:GetDisenchantMargin(item)
+    if EasyDisenchantDB.selectedAction ~= "DISENCHANT" then return nil end
+    local ah, ahSource = self:GetItemPrice(item, "AH")
+    local de, deSource = self:GetItemPrice(item, "DE")
+    if not ah or not de then return nil end
+    return de-ah, ahSource, deSource
+end
+
+function addon:GetValueWarning(item)
+    if not item or EasyDisenchantDB.selectedAction ~= "DISENCHANT" or not EasyDisenchantDB.pricing.warnValuable then return nil end
+    if item.inGearSet then return "Equipment set item — check before destroying." end
+    if item.quality and item.quality >= 4 then return "Epic or higher quality — review before destroying." end
+    local ah = self:GetItemPrice(item, "AH")
+    local de = self:GetItemPrice(item, "DE")
+    local threshold = EasyDisenchantDB.pricing.warnGold * 10000
+    if ah and threshold > 0 and ah >= threshold then return "High estimated AH value ("..self:FormatPrice(ah)..")." end
+    if ah and de and ah > de then return "Estimated AH value exceeds DE value." end
+end
+
+function addon:FormatMargin(value)
+    if value == nil then return "unknown" end
+    local g,s,c = self.FormatMoneyParts(math.abs(value))
+    return string.format("%s%dg %ds %dc",value < 0 and "-" or "+",g,s,c)
 end

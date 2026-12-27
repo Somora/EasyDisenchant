@@ -1,6 +1,13 @@
 # EasyDisenchant Changelog
 All notable changes to this project will be documented in this file.
 
+## Version 1.0.20
+
+- Sort by signed estimated DE minus AH value, treating unavailable estimates as unknown and retaining original sorting.
+- Mark valuable and equipment-set items, with an editable AH warning threshold and tooltip explanations.
+- Optional next-item selection only after the observed secure click, matching successful Disenchant cast and confirmed target GUID removal; no automated casts or blind advancement.
+- Add Lua 5.1 mock regressions for price comparison, warnings and fail-closed selection.
+
 ## Version 1.0.19
 
 - Target Retail 12.1.7 (interface 120107); validated with mock regression tests, not in-game.

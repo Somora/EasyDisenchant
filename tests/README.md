@@ -100,3 +100,20 @@ They do not prove the addon is taint-free alongside other addons.
 Other pre-existing limitations outside this API/combat fix: the selected-action
 keybinding only displays a message (use the documented `/click` macro), and the
 bag loop currently excludes Retail's separate reagent bag.
+
+
+## Disenchant comparison and next item
+
+`tests/ui.lua` also covers signed DE-minus-AH sorting, unknown data, visible
+warning markers, actual secure-button observation callbacks and matched
+`UNIT_SPELLCAST_SENT` / `UNIT_SPELLCAST_SUCCEEDED` plus bag GUID removal in either
+event order. It verifies no advancement for cast failures, combat, missing
+or unrelated casts, unavailable GUIDs, moved items, elapsed timeout or a
+different manual selection. Reference contracts: Blizzard-generated
+[UnitDocumentation (Forever)](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua)
+and [ItemDocumentation (Forever)](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua),
+also checked on the Retail live branch. In-game, confirm the spell sent event
+occurs synchronously between secure pre/post click hooks and that bag GUID
+disappearance follows the cast on both clients; the feature intentionally
+does nothing on ambiguous events. Mock tests do not establish taint-free
+secure execution or real data-provider coverage.

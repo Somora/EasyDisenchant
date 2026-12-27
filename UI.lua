@@ -181,6 +181,13 @@ local function RegisterActionCombatLock(button)
         end
     ]])
     RegisterStateDriver(button, "combat", "[combat] combat; safe")
+    -- Observe, do not replace or reconfigure the secure click handler.
+    if button.HookScript then
+        button:HookScript("PreClick",function(self,mouseButton,down)
+            addon:ObserveActionClick(self.item,self.actionKey,mouseButton,down)
+        end)
+        button:HookScript("PostClick",function() addon:EndObservedClick() end)
+    end
 end
 
 local function ConfigureSecureActionButton(button, item, actionKey)
@@ -356,6 +363,13 @@ local function CreatePriceCell(row, kind)
             GameTooltip:AddLine(string.format("%dg %ds %dc per item", g, s, c), 1, 1, 1)
             GameTooltip:AddLine("Estimate before auction fees; not a guaranteed sale or yield.", 0.8, 0.8, 0.8, true)
         end
+        if EasyDisenchantDB.selectedAction=="DISENCHANT" then
+            local margin,ahSource,deSource=addon:GetDisenchantMargin(row.item)
+            GameTooltip:AddLine("Estimated DE minus AH: "..addon:FormatMargin(margin),1,1,1)
+            if margin~=nil then GameTooltip:AddLine("DE: "..deSource.." / AH: "..ahSource.."; before fees.",.8,.8,.8,true) end
+            local warning=addon:GetValueWarning(row.item)
+            if warning then GameTooltip:AddLine(warning,1,.6,.2,true) end
+        end
         GameTooltip:Show()
     end)
     cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -416,6 +430,8 @@ local function CreateListRow(parent, width)
         local action = addon.actions[EasyDisenchantDB.selectedAction]
         GameTooltip:AddLine(action and action.label or "Use action")
         GameTooltip:AddLine("Use the selected profession action on this item.", 1, 1, 1)
+        local warning=addon:GetValueWarning(self.item)
+        if warning then GameTooltip:AddLine(warning,1,.6,.2,true) end
         GameTooltip:Show()
     end)
     row.actionButton:SetScript("OnLeave", function()
@@ -464,6 +480,8 @@ local function CreateListRow(parent, width)
         end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetBagItem(self.item.bagID, self.item.slotID)
+        local warning=addon:GetValueWarning(self.item)
+        if warning then GameTooltip:AddLine(warning,1,.6,.2,true) end
         GameTooltip:Show()
     end)
 
@@ -491,7 +509,8 @@ local function UpdateRow(row, item, isSelected, showReason)
 
     row:SetAlpha(1)
     row.icon:SetTexture(item.icon or 134400)
-    row.name:SetText(item.name or UNKNOWN)
+    local warning=addon:GetValueWarning(item)
+    row.name:SetText((warning and "|cffffa040!|r " or "")..(item.name or UNKNOWN))
     row.slot:SetText(item.slotText or "")
     row.track:SetText(item.trackText or "")
     row.itemLevel:SetText(item.itemLevel or 0)
@@ -916,13 +935,35 @@ function addon:RegisterSettings()
         BuildSelectorMenu(selector, options, function(option)
             EasyDisenchantDB.pricing[key] = option.value
             addon:ResetPriceCache()
-            addon:RefreshUI()
+            addon.pendingDisenchant=nil
+            addon:RefreshItems()
         end)
         sourceSelectors[key] = selector
     end
+    local warn=AddCheck("Mark valuable items before disenchanting",-350,
+        function() return EasyDisenchantDB.pricing.warnValuable end,
+        function(value) EasyDisenchantDB.pricing.warnValuable=value;addon:RefreshUI() end)
+    local thresholdLabel=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    thresholdLabel:SetPoint("TOPLEFT",20,-393)
+    thresholdLabel:SetText("AH value warning (gold; 0 disables threshold)")
+    local thresholdInput=CreateFrame("EditBox",nil,panel,"InputBoxTemplate")
+    thresholdInput:SetSize(72,20)
+    thresholdInput:SetPoint("LEFT",thresholdLabel,"RIGHT",12,0)
+    thresholdInput:SetAutoFocus(false)
+    thresholdInput:SetNumeric(true)
+    thresholdInput:SetMaxLetters(7)
+    local function CommitThreshold()
+        local value=tonumber(thresholdInput:GetText())
+        if value and value>=0 and value<=1000000 and value==math.floor(value) then EasyDisenchantDB.pricing.warnGold=value end
+        thresholdInput:SetText(tostring(EasyDisenchantDB.pricing.warnGold))
+        addon:RefreshUI()
+    end
+    thresholdInput:SetScript("OnEnterPressed",function(self) self:ClearFocus();CommitThreshold() end)
+    thresholdInput:SetScript("OnEditFocusLost",CommitThreshold)
     panel:SetScript("OnShow", function()
+        thresholdInput:SetText(tostring(EasyDisenchantDB.pricing.warnGold))
         check:SetChecked(not EasyDisenchantDB.minimap.hide)
-        for _, control in ipairs({profession, ah, de}) do control:SetChecked(control.getValue()) end
+        for _, control in ipairs({profession, ah, de, warn}) do control:SetChecked(control.getValue()) end
         for key, selector in pairs(sourceSelectors) do
             for _, option in ipairs(options) do
                 if option.value == EasyDisenchantDB.pricing[key] then
@@ -936,10 +977,10 @@ function addon:RegisterSettings()
     end)
 
     local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hint:SetPoint("TOPLEFT", 20, -370)
+    hint:SetPoint("TOPLEFT", 20, -430)
     hint:SetWidth(480)
     hint:SetJustifyH("LEFT")
-    hint:SetText("Use /sde to open the window, /sde button to toggle the professions button, and /sde refresh to reload prices.\n\nPrice addons are optional. Automatic tries TSM first, then Auctionator for each missing value. Fixed sources do not fall back. DE coverage varies by item and client.\n\nPrices are estimates per item, before auction fees. Hover a value for its source. Layout and button changes during combat apply after combat ends.")
+    hint:SetText("Use /sde to open the window, /sde button to toggle the professions button, and /sde refresh to reload prices.\n\nPrice addons are optional. Automatic tries TSM first, then Auctionator for each missing value. Fixed sources do not fall back. DE coverage varies by item and client.\n\nPrices are estimates per item, before auction fees. Hover a value for its source and DE minus AH estimate. Unknown values stay unknown. Auto-next only selects an item after confirmed disenchant; it never casts. Layout and button changes during combat apply after combat ends.")
 
     self.minimapSettingsCheck = check
     self.settingsCategory = Settings.RegisterCanvasLayoutCategory(panel, "EasyDisenchant")
@@ -1039,6 +1080,13 @@ function addon:RefreshUI()
     else
         self.mainFrame.summary:SetText(string.format("Ready: %d  Excluded: %d", #self.state.items, #self.state.filteredOut))
     end
+    local warning=self:GetValueWarning(selectedItem)
+    self.mainFrame.valueWarning:SetText(warning and ("! "..warning) or "")
+    self.mainFrame.autoNextCheck:SetChecked(EasyDisenchantDB.autoNext)
+    self.mainFrame.autoNextCheck:SetShown(showDisenchantColumns)
+    self.mainFrame.autoNextCheck.text:SetShown(showDisenchantColumns)
+    self.mainFrame.marginSortButton:SetShown(showDisenchantColumns)
+    self.mainFrame.marginSortButton:SetText(EasyDisenchantDB.pricing.sortMode=="MARGIN" and "Sort: DE minus AH" or "Sort: Quality / iLvl")
     local canAct = selectedItem and not self:IsLockedByCombat()
     ConfigureSecureActionButton(self.mainFrame.actionButton, selectedItem, EasyDisenchantDB.selectedAction)
     SetButtonState(self.mainFrame.actionButton, canAct)
@@ -1170,6 +1218,7 @@ function addon:InitializeUI()
     actionLabel:SetPoint("TOPLEFT", frame.filterPanel, 18, FILTER_LABEL_Y)
     actionDrop:SetPoint("TOPLEFT", frame.filterPanel, 14, FILTER_CONTROL_Y)
     BuildSelectorMenu(actionDrop, addon:GetActionOptions(), function(option)
+        addon.pendingDisenchant=nil
         EasyDisenchantDB.selectedAction = option.value
         if option.value ~= "DISENCHANT" then
             EasyDisenchantDB.filters.rarity = "ALL"
@@ -1193,6 +1242,7 @@ function addon:InitializeUI()
         { text = "Rare", value = 3 },
         { text = "Epic", value = 4 },
     }, function(option)
+        addon.pendingDisenchant=nil
         EasyDisenchantDB.filters.rarity = option.value
         addon:RefreshItems()
     end)
@@ -1209,6 +1259,7 @@ function addon:InitializeUI()
         { text = "BoP", value = "BOP" },
         { text = "Warband", value = "WARBAND" },
     }, function(option)
+        addon.pendingDisenchant=nil
         EasyDisenchantDB.filters.bindType = option.value
         addon:RefreshItems()
     end)
@@ -1220,6 +1271,7 @@ function addon:InitializeUI()
     frame.searchBox:SetText(EasyDisenchantDB.filters.search or "")
     frame.searchBox:SetScript("OnTextChanged", function(selfBox)
         SearchBoxTemplate_OnTextChanged(selfBox)
+        addon.pendingDisenchant=nil
         EasyDisenchantDB.filters.search = selfBox:GetText() or ""
         addon:RefreshItems()
     end)
@@ -1260,6 +1312,7 @@ function addon:InitializeUI()
     frame.ignoreGearSetsCheck.text:SetText("Ignore gear set items")
     frame.ignoreGearSetsCheck:SetChecked(EasyDisenchantDB.filters.ignoreGearSets)
     frame.ignoreGearSetsCheck:SetScript("OnClick", function(selfCheck)
+        addon.pendingDisenchant=nil
         EasyDisenchantDB.filters.ignoreGearSets = selfCheck:GetChecked() and true or false
         addon:RefreshItems()
     end)
@@ -1273,7 +1326,31 @@ function addon:InitializeUI()
         GameTooltip:Hide()
     end)
 
+    frame.autoNextCheck=CreateFrame("CheckButton",nil,frame.filterPanel,"UICheckButtonTemplate")
+    frame.autoNextCheck:SetPoint("TOPLEFT",frame.filterPanel,260,-80)
+    frame.autoNextCheck:SetScale(.82)
+    frame.autoNextCheck.text=frame.autoNextCheck:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+    frame.autoNextCheck.text:SetPoint("LEFT",frame.autoNextCheck,"RIGHT",5,0)
+    frame.autoNextCheck.text:SetText("Auto-select next")
+    frame.autoNextCheck:SetChecked(EasyDisenchantDB.autoNext)
+    frame.autoNextCheck:SetScript("OnClick",function(check)
+        EasyDisenchantDB.autoNext=check:GetChecked() and true or false
+        addon.pendingDisenchant=nil
+    end)
+    AttachHeaderTooltip(frame.autoNextCheck,"Auto-select next","Select another eligible item only after a confirmed player-initiated Disenchant. Never casts automatically.")
+    frame.marginSortButton=CreateFrame("Button",nil,frame.filterPanel,"UIPanelButtonTemplate")
+    frame.marginSortButton:SetSize(156,22)
+    frame.marginSortButton:SetPoint("TOPRIGHT",frame.filterPanel,-16,-80)
+    frame.marginSortButton:SetScript("OnClick",function()
+        if InCombatLockdown() then return end
+        EasyDisenchantDB.pricing.sortMode=EasyDisenchantDB.pricing.sortMode=="MARGIN" and "QUALITY" or "MARGIN"
+        addon.pendingDisenchant=nil
+        addon.state.mainScrollOffset=0
+        addon:RefreshItems()
+    end)
+    AttachHeaderTooltip(frame.marginSortButton,"Sort by estimated DE minus AH","Highest known estimated DE advantage first; unknown and bound prices last. Estimates before auction fees, not guaranteed profit.")
     local function CommitNumericFilters()
+        addon.pendingDisenchant=nil
         EasyDisenchantDB.filters.minItemLevel = tonumber(frame.minLevel:GetText()) or 1
         EasyDisenchantDB.filters.maxItemLevel = tonumber(frame.maxLevel:GetText()) or 9999
         RefreshItemLevelInputs(frame)
@@ -1373,6 +1450,11 @@ function addon:InitializeUI()
     frame.filteredTitle:SetText("Filtered items")
     frame.filteredTitle:Hide()
 
+    frame.valueWarning=frame:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    frame.valueWarning:SetPoint("BOTTOMLEFT",18,23)
+    frame.valueWarning:SetWidth(390)
+    frame.valueWarning:SetJustifyH("LEFT")
+    frame.valueWarning:SetTextColor(1,.6,.2)
     frame.actionButton = CreateFrame("Button", "EasyDisenchant_Action", frame, "SecureActionButtonTemplate,SecureHandlerStateTemplate,UIPanelButtonTemplate")
     RegisterActionCombatLock(frame.actionButton)
     frame.actionButton:SetSize(120, 24)

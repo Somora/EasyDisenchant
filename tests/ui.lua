@@ -102,3 +102,115 @@ addon:SetProfessionButtonShown(false)
 assert(not addon.professionSettingsCheck.checked)
 addon.settingsCategory.scripts.OnHide()
 print("PASS: full UI/settings construction, empty/populated prices, independent columns, compact layout and combat deferral")
+
+-- Real list and secure-button callbacks: use mock bag GUIDs to distinguish
+-- consumed items from movement, unrelated casts and unreadable inventory.
+local bag = {}
+local itemData = {
+    [101]={name="Alpha",quality=2,ah=50,de=100},
+    [102]={name="Beta",quality=4,ah=nil,de=100},
+    [103]={name="Gamma",quality=2,ah=10000,de=2000},
+    [104]={name="Delta",quality=2,ah=10,de=10},
+}
+Enum={ItemClass={Armor=4,Weapon=2,Profession=19},ItemBind={OnEquip=2,OnAcquire=1,Quest=4,ToWoWAccount=5,ToBnetAccount=6,ToBnetAccountUntilEquipped=7}}
+ItemLocation={CreateFromBagAndSlot=function(_,bagID,slot) return {bagID=bagID,slot=slot} end}
+C_Container.GetContainerNumSlots=function(bagID) return bagID==0 and 5 or 0 end
+local function slot(loc) return loc.bagID==0 and bag[loc.slot] end
+C_Item={
+    DoesItemExist=function(loc) return slot(loc) and true or false end,
+    GetItemGUID=function(loc) return slot(loc).guid end,
+    GetItemID=function(loc) return slot(loc).id end,
+    GetItemLink=function(loc) return "item:"..slot(loc).id end,
+    GetCurrentItemLevel=function() return 5 end,
+    IsBound=function() return false end,
+    GetItemInfo=function(link)
+        local d=itemData[tonumber(link:match("%d+"))]
+        return d.name,link,d.quality,5,nil,nil,nil,nil,"INVTYPE_HEAD",1,5,4,0,2
+    end,
+}
+Auctionator.API.v1.GetAuctionPriceByItemLink=function(_,link) return itemData[tonumber(link:match("%d+"))].ah end
+Auctionator.API.v1.GetDisenchantPriceByItemLink=function(_,link) return itemData[tonumber(link:match("%d+"))].de end
+local function repopulate()
+    bag={{id=101,guid="A"},{id=102,guid="B"},{id=103,guid="C"},{id=104,guid="D"}}
+    addon:RefreshItems()
+end
+EasyDisenchantDB.selectedAction="DISENCHANT"
+EasyDisenchantDB.filters.rarity="ALL"
+EasyDisenchantDB.pricing.showAH=true
+EasyDisenchantDB.pricing.sortMode="QUALITY"
+repopulate()
+assert(addon.state.items[1].guid=="B")
+frame.marginSortButton.scripts.OnClick()
+assert(EasyDisenchantDB.pricing.sortMode=="MARGIN")
+assert(addon.state.items[1].guid=="A" and addon.state.items[2].guid=="D" and addon.state.items[3].guid=="C" and addon.state.items[4].guid=="B")
+assert(addon:GetDisenchantMargin(addon.state.items[1])==50)
+assert(addon:GetDisenchantMargin(addon.state.items[2])==0)
+assert(addon:GetDisenchantMargin(addon.state.items[3])==-8000)
+assert(addon:GetDisenchantMargin(addon.state.items[4])==nil)
+assert(addon:GetValueWarning(addon.state.items[3]):find("AH value exceeds",1,true))
+assert(addon:GetValueWarning(addon.state.items[4]):find("Epic",1,true))
+assert(frame.rows[3].name:GetText():find("!",1,true) and frame.rows[4].name:GetText():find("!",1,true))
+addon:SetSelectedItem("0:3")
+assert(frame.valueWarning:GetText():find("AH value exceeds",1,true))
+local now=100
+function GetTime() return now end
+local function event(name,...) addon.frame.scripts.OnEvent(addon.frame,name,...) end
+frame.autoNextCheck:SetChecked(true)
+frame.autoNextCheck.scripts.OnClick(frame.autoNextCheck)
+assert(EasyDisenchantDB.autoNext)
+local function activate(key,cast,send)
+    addon:SetSelectedItem(key)
+    local button=frame.actionButton
+    assert(button.attributes.type=="spell")
+    button.scripts.PreClick(button,"LeftButton",false)
+    if send~=false then event("UNIT_SPELLCAST_SENT","player","",cast,13262) end
+    button.scripts.PostClick(button,"LeftButton",false)
+end
+activate("0:1","Cast-A")
+event("UNIT_SPELLCAST_SUCCEEDED","player","Cast-A",13262)
+assert(addon:GetSelectedItem().guid=="A")
+bag[1]=nil
+event("BAG_UPDATE_DELAYED")
+assert(addon:GetSelectedItem().guid=="D" and frame.actionButton.attributes["target-slot"]==4)
+-- Reversed event order must not select until the cast success is observed.
+repopulate();activate("0:1","Cast-B")
+bag[1]=nil;event("BAG_UPDATE_DELAYED")
+assert(not addon:GetSelectedItem() and not frame.actionButton.attributes.type)
+event("UNIT_SPELLCAST_SUCCEEDED","player","Cast-B",13262)
+assert(addon:GetSelectedItem().guid=="D")
+-- Failure, wrong cast, missing sent event, elapsed time, wrong spell, disabled
+-- auto-next, combat and movement never advance to another item.
+local function noAdvance(cast,action,send)
+    repopulate();activate("0:1",cast,send)
+    action()
+    bag[1]=nil;event("BAG_UPDATE_DELAYED")
+    assert(not addon:GetSelectedItem() and not frame.actionButton.attributes.type)
+end
+noAdvance("Cast-C",function() event("UNIT_SPELLCAST_FAILED","player","Cast-C",13262) end)
+noAdvance("Cast-D",function() event("UNIT_SPELLCAST_SUCCEEDED","player","Wrong",13262) end)
+noAdvance("Cast-E",function() event("UNIT_SPELLCAST_SENT","player","","Unrelated",13262);event("UNIT_SPELLCAST_SUCCEEDED","player","Unrelated",13262) end,false)
+noAdvance("Cast-F",function() now=now+13;event("UNIT_SPELLCAST_SUCCEEDED","player","Cast-F",13262) end)
+noAdvance("Cast-G",function() event("UNIT_SPELLCAST_SUCCEEDED","player","Cast-G",1) end)
+EasyDisenchantDB.autoNext=false
+noAdvance("Cast-H",function() event("UNIT_SPELLCAST_SUCCEEDED","player","Cast-H",13262) end)
+EasyDisenchantDB.autoNext=true
+noAdvance("Cast-I",function() combat=true;event("PLAYER_REGEN_DISABLED");combat=false;event("UNIT_SPELLCAST_SUCCEEDED","player","Cast-I",13262) end)
+repopulate();activate("0:1","Cast-J")
+bag[5]=bag[1];bag[1]=nil
+event("UNIT_SPELLCAST_SUCCEEDED","player","Cast-J",13262)
+event("BAG_UPDATE_DELAYED")
+assert(addon:GetSelectedItem().guid=="A" and addon:GetSelectedItem().slotID==5)
+assert(not addon.pendingDisenchant)
+bag[5]=nil;event("BAG_UPDATE_DELAYED");assert(not addon:GetSelectedItem())
+-- Unreadable identity on another occupied slot refuses confirmation.
+repopulate();activate("0:1","Cast-K")
+bag[2].guid=nil;bag[1]=nil
+event("UNIT_SPELLCAST_SUCCEEDED","player","Cast-K",13262)
+event("BAG_UPDATE_DELAYED")
+assert(not addon:GetSelectedItem())
+-- User selection during a pending click is never overwritten.
+repopulate();activate("0:1","Cast-L")
+addon:SetSelectedItem("0:3")
+bag[1]=nil;event("UNIT_SPELLCAST_SUCCEEDED","player","Cast-L",13262);event("BAG_UPDATE_DELAYED")
+assert(addon:GetSelectedItem().guid=="C")
+print("PASS: known positive/zero/negative vs unknown margin sorting, visible warnings and optional next selection only after matching cast and GUID disappearance")
